@@ -1,4 +1,4 @@
-// Guided story ("Watch the story"): a scripted replay with captions that explains the problem and OPAQUE-Nets in about 3 minutes (card time follows its text),
+// Guided story ("Watch the story"): a scripted replay with captions that explains the problem and OPAQUE-Nets in about 4 minutes (card time follows its text),
 // on one scenario (3x worse forecasts, 2 minutes, the France-Spain link fails). Every number in the captions is read from the loaded
 // runs, so the text stays right when the data changes. Loops when started by the idle timer (booth); the same script is the video.
 import { utcMs, local, fmtEnergy, fmtMEUR, fmtGW } from './util.js';

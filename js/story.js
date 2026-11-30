@@ -102,16 +102,25 @@ export function createStory(api) {
       }, 50);
     });
   }
+  // Plays to hour h1 over `sec` seconds and holds there until the card's `sec` are up: short replays (one hour) hit the minimum speed
+  // and arrive early, but the card still gets its full reading time.
   function playTo(h1, sec, token, p0 = 0, p1 = 1) {
     if (TEST) { api.seek(h1); return Promise.resolve(); }
     return new Promise(res => {
       const h0 = api.state.hf, speed = Math.max(0.2, (h1 - h0) / sec);
+      let left = sec * 1000, t = performance.now(), arrived = false;
       const iv = setInterval(() => {
+        const now = performance.now();
+        if (!paused) left -= now - t;
+        t = now;
         if (token !== run) { clearInterval(iv); api.pause(); return res(); }
-        if (skip || api.state.hf >= h1 - 1e-6) { clearInterval(iv); api.pause(); api.seek(h1); return res(); }
-        if (paused && api.state.playing) api.pause();
-        if (!paused && !api.state.playing) api.play(speed);
-        $('#st-prog').style.width = `${100 * (p0 + (p1 - p0) * Math.max(0, Math.min(1, (api.state.hf - h0) / Math.max(1e-6, h1 - h0))))}%`;
+        if (!arrived && (skip || api.state.hf >= h1 - 1e-6)) { arrived = true; api.pause(); api.seek(h1); }
+        if (skip || left <= 0) { clearInterval(iv); if (!arrived) { api.pause(); api.seek(h1); } return res(); } // On a slow machine, jump to h1 on time.
+        if (!arrived) {
+          if (paused && api.state.playing) api.pause();
+          if (!paused && !api.state.playing) api.play(speed);
+        }
+        $('#st-prog').style.width = `${100 * (p0 + (p1 - p0) * Math.max(0, Math.min(1, 1 - left / (sec * 1000))))}%`;
       }, 50);
     });
   }

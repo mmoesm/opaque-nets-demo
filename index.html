@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keep the Lights On</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+<script src="vendor/deck.gl-9.0.38.min.js"></script>
+</head>
+<body>
+<div id="app">
+  <aside id="knobs" class="panel">
+    <div id="top">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="13" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12.5 23h7M13.5 27h5M13 19.5c0-2 1.2-3 3-5.2 1.8 2.2 3 3.2 3 5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <div>
+          <h1>Keep the Lights On</h1>
+          <p>Scheduling Europe's power grid hour by hour, with a deadline &middot; OPAQUE-Nets vs. Gurobi &middot; April 2023</p>
+          <div class="top-actions">
+            <button id="btn-story" class="story-btn" title="A 3-minute guided replay that explains the problem and OPAQUE-Nets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Watch the story <small>3 min</small></button>
+            <button id="btn-query" class="linkbtn" title="The optimization query that each hour instantiates (Q)">The query</button>
+            <button id="btn-about" class="linkbtn" title="What is real, what is simulated, and how it was computed">About this demo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <h2>Your settings</h2>
+    <div class="knob" data-knob="tl">
+      <div class="knob-title">Time to schedule each hour</div>
+      <div class="knob-help">The schedule for the next 48 hours must be ready in time.</div>
+      <div class="seg"><button data-v="120">2 minutes</button><button data-v="300">5 minutes</button></div>
+    </div>
+    <div class="knob" data-knob="err">
+      <div class="knob-title">How good is the forecast?</div>
+      <div class="knob-help">Demand, wind and sun for the next 48 hours.</div>
+      <div class="seg">
+        <button data-v="oracle">Perfect</button><button data-v="e1s42">Typical</button><button data-v="e3s42">3&times; worse</button><button data-v="e6s42">6&times; worse</button>
+      </div>
+    </div>
+    <div class="knob" data-knob="ev">
+      <div class="knob-title">Something unexpected happens</div>
+      <div class="knob-help">Mon 17 Apr, 21:00, without warning.</div>
+      <div class="seg col"><button data-v="none">Nothing happens</button><button data-v="inelfe">France&ndash;Spain power link fails</button><button data-v="nuclear">Big nuclear reactor trips</button></div>
+    </div>
+    <div class="knob" data-knob="budget">
+      <div class="knob-title">Share of decisions to revise</div>
+      <div class="knob-help">OPAQUE-Nets's model picks the on/off decisions it would most like to change, and you pick how many. 4S revises only those first, and radiates out to the rest only if time is left.</div>
+      <div class="seg steps"><button data-v="0">0%</button><button data-v="6000">21%</button><button data-v="12000">42%</button><button data-v="14448">50%</button><button data-v="18000">62%</button><button data-v="24000">83%</button><button data-v="28900">100%</button></div>
+    </div>
+    <div class="note" id="scen-note"></div>
+  </aside>
+
+  <main id="mapwrap">
+    <div id="map"></div>
+    <button id="btn-theme" class="theme-btn" title="Switch theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" fill="currentColor"/></svg><span>Light</span></button>
+    <div id="map-tag" class="knob" data-knob="planner" title="Whose grid the map shows (the score always compares both)">
+      <span class="mt-k">Map shows</span>
+      <div class="seg"><button data-v="opq" class="opq"><span class="dot"></span>OPAQUE-Nets<small>model + solver</small></button><button data-v="grb" class="grb"><span class="dot"></span>Gurobi<small>solver only</small></button></div>
+    </div>
+    <div id="event-banner" hidden><div class="ev-icon">!</div><div><div class="ev-title" id="ev-title"></div><div class="ev-sub" id="ev-sub"></div></div></div>
+    <button id="btn-bulbs" class="theme-btn bulbs-btn" title="Show two light bulbs, one per method (B)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21h6M10 18h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Bulbs</span></button>
+    <div id="bulbs" hidden title="One bulb per method: full glow when this method's schedule this hour was the cheaper one, dimmer the more it cost than the other method's, off when lights go out">
+      <div class="bulb opq"><svg viewBox="0 0 64 92" aria-hidden="true"><defs><radialGradient id="bg-opq" cx="50%" cy="42%" r="55%"><stop offset="0" stop-color="#fff6d6"/><stop offset=".55" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff9f43"/></radialGradient></defs><circle class="off" cx="32" cy="34" r="24"/><circle class="glow" cx="32" cy="34" r="24" fill="url(#bg-opq)"/><path class="fil" d="M26 40q3-8 6 0t6 0" /><rect class="base" x="22" y="60" width="20" height="18" rx="4"/></svg><div class="bl">OPAQUE-Nets</div><div class="bs"><span class="ok">on</span><span class="lo">LIGHTS OUT</span></div></div>
+      <div class="bulb grb"><svg viewBox="0 0 64 92" aria-hidden="true"><defs><radialGradient id="bg-grb" cx="50%" cy="42%" r="55%"><stop offset="0" stop-color="#fff6d6"/><stop offset=".55" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff9f43"/></radialGradient></defs><circle class="off" cx="32" cy="34" r="24"/><circle class="glow" cx="32" cy="34" r="24" fill="url(#bg-grb)"/><path class="fil" d="M26 40q3-8 6 0t6 0" /><rect class="base" x="22" y="60" width="20" height="18" rx="4"/></svg><div class="bl">Gurobi</div><div class="bs"><span class="ok">on</span><span class="lo">LIGHTS OUT</span></div></div>
+    </div>
+    <div id="missing" hidden></div>
+    <div id="legend" title="Click an entry to hide or show it on the map">
+      <div class="lg-row tg" data-vis="lights"><span class="sw light"></span>City lights (demand per bus)</div>
+      <div class="lg-row tg" data-vis="shed"><span class="sw shed"></span>Lights out (unserved demand)</div>
+      <div class="lg-row tg" data-vis="lines"><span class="sw ramp"></span>Line loading: low &rarr; full</div>
+      <div class="lg-row tg" data-vis="flow"><span class="sw dash"></span>Power flow (dashes move with it)</div>
+      <div class="lg-row tg" data-vis="links"><span class="sw arc"></span>HVDC link</div>
+      <div class="lg-row plants"><span class="lg-k tg" data-vis="plants">Plants:</span><span class="tg" data-vis="plant:nuclear"><span class="sw sq" style="background:var(--nuclear)"></span>Nuclear</span><span class="tg" data-vis="plant:coal"><span class="sw sq" style="background:var(--coal)"></span>Coal</span><span class="tg" data-vis="plant:gas"><span class="sw sq" style="background:var(--gas)"></span>Gas</span><span class="tg" data-vis="plant:hydro"><span class="sw sq" style="background:var(--hydro)"></span>Hydro</span><span class="tg" data-vis="plant:wind"><span class="sw sq" style="background:var(--wind)"></span>Wind</span><span class="tg" data-vis="plant:solar"><span class="sw sq" style="background:var(--solar)"></span>Solar</span></div>
+      <div class="lg-foot">Click an entry to hide or show it<button id="btn-reset-map" title="Reset the map view and show everything again (R)">Reset map</button></div>
+    </div>
+    <div id="hint">Pick your settings, then press <b>Play</b>.</div>
+    <div id="ticker" aria-live="polite"></div>
+    <section id="inside" class="overlay" hidden aria-label="Inside this hour">
+      <div class="ov-head">
+        <div>
+          <div class="ov-k">Inside this hour</div>
+          <h3 id="in-title"></h3>
+          <p id="in-sub"></p>
+        </div>
+        <div class="ov-actions">
+          <button id="in-prev" title="Previous hour (←)">‹</button><button id="in-next" title="Next hour (→)">›</button>
+          <button id="in-close" title="Close (Esc)">✕</button>
+        </div>
+      </div>
+      <canvas id="in-lanes"></canvas>
+      <div class="in-plans">
+        <div class="in-plan opq">
+          <div class="in-ph"><b class="c-opq">OPAQUE-Nets</b> runs its query plan: 4S, as customized for this demo <button class="linkbtn q-open">the query ›</button></div>
+          <ol id="in-opq"></ol>
+          <div class="in-res" id="in-opq-res"></div>
+        </div>
+        <div class="in-plan grb">
+          <div class="in-ph"><b class="c-grb">Gurobi</b> solves the whole problem at once</div>
+          <ol id="in-grb"></ol>
+          <div class="in-res" id="in-grb-res"></div>
+        </div>
+      </div>
+      <div class="in-real" id="in-real" hidden></div>
+      <div class="in-foot"><span id="in-cmp"></span><span class="in-note">Times count against the deadline: the model's compute and the solver's time.</span></div>
+    </section>
+
+    <section id="about" class="overlay" hidden aria-label="About this demo">
+      <div class="ov-head">
+        <div><div class="ov-k">About this demo</div><h3>What you are looking at</h3></div>
+        <div class="ov-actions"><button id="ab-close" title="Close (Esc)">✕</button></div>
+      </div>
+      <div class="ab-grid">
+        <div><h4>The problem</h4><p><b>Unit commitment.</b> Every hour, schedule the next 48 hours of Europe's grid: which power plants run in which hour, how much each one produces and how power flows over the lines, so that demand is met at the lowest cost within the plants' and lines' limits. As a mixed-integer linear program, each hour's problem has about 257,000 variables and 309,000 constraints.</p></div>
+        <div><h4>The replay</h4><p>100 hours, Saturday 15 to Wednesday 19 April 2023. Every hour, each method had to hand over its schedule before the deadline. The schedule's first hour then ran against that hour's actual demand, wind and sun, and the next hour's schedule started from there.</p></div>
+        <div><h4>Real</h4><p>The grid (PyPSA-Eur: 200 nodes, 384 lines, 37 HVDC links, 602 power plants that can be switched on or off) and the demand, wind and sun of April 2023 (ENTSO-E). Forecast errors are random errors modeled on ENTSO-E's day-ahead forecast errors ("Typical"). The other settings scale them up.</p></div>
+        <div class="ab-wide"><h4>OPAQUE-Nets's query plan</h4><p>OPAQUE-Nets treats each hour's scheduling problem as an optimization query and answers it with a query plan: <b>Sequential Spherical Shell Search (4S, pronounced "force")</b>. A constrained neural network predicts the schedule, and 4S then lets the Gurobi solver work through a sequence of restricted versions of the problem. In this demo: <b>Revise</b> (start from the previous schedule and re-solve only the decisions the model picks), then <b>Radiate</b> (shells of growing radius around the best schedule so far). The last shell is the whole problem, so given enough time 4S always returns the optimal solution: <b>good predictions pay off fast, while optimality is guaranteed.</b></p></div>
+        <div><h4>Gurobi, and late schedules</h4><p><b class="c-grb">Gurobi</b>: the same solver alone on the whole problem, warm-started from its own schedule of the previous hour, as in the paper. When a schedule is not ready in time, the grid runs on the most recent older schedule. Demand that cannot be served costs €10,000 per MWh in the score.</p></div>
+        <div><h4>Data sources</h4><p>Grid: <a href="https://github.com/PyPSA/pypsa-eur" target="_blank" rel="noopener">PyPSA-Eur</a>, &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (ODbL). Power plants: powerplantmatching (CC BY 4.0). Demand, wind, sun and forecasts: <a href="https://transparency.entsoe.eu" target="_blank" rel="noopener">ENTSO-E Transparency Platform</a>. Land: Natural Earth. The app's data is available under the Open Database License (ODbL).</p></div>
+        <div><h4>Computed in advance</h4><p>Every hour of every setting was scheduled under its deadline on a compute cluster: <b id="ab-runs">many replays</b>. The app replays these results. Nothing is solved live.</p></div>
+      </div>
+    </section>
+
+    <section id="query" class="overlay" hidden aria-label="The optimization query">
+      <div class="ov-head">
+        <div><div class="ov-k">The optimization query</div><h3>One MILP template, a new instance every hour</h3></div>
+        <div class="ov-actions"><button id="q-close" title="Close (Esc)">✕</button></div>
+      </div>
+      <div class="q-grid">
+        <div class="q-tmpl">
+          <p class="q-lead">Unit commitment as a mixed-integer linear program (MILP). Declarative optimization queries compile to programs like this one. For every hour <i>t</i> of the 48, plant <i>g</i>, bus <i>n</i>, line <i>ℓ</i>, storage <i>s</i> and control area <i>z</i>:</p>
+          <div class="q-obj">minimize &nbsp;Σ<sub>t = 1…48</sub> [ Σ<sub>g</sub> (<i class="fx" title="fuel cost">c</i><sub>g</sub> <i class="vr">p</i><sub>g,t</sub> + <i class="fx" title="start-up cost">C</i><sup>SU</sup><sub>g</sub> <i class="vb">v</i><sub>g,t</sub>) + 2,000 · <i class="vr">short</i><sub>z,t</sub> ] − Σ<sub>s</sub> <i class="fx" title="value of stored water">λ</i><sub>s</sub> <i class="vr">e</i><sub>s,48</sub></div>
+          <div class="q-note">Load shedding (lights out) is a generator at every bus with cost <i class="fx">c</i> = €10,000/MWh; missing reserve costs €2,000/MWh.</div>
+          <ol class="q-rows">
+          <li><span class="q-what">Demand met at every bus</span><span class="q-math">Σ<sub>g at n</sub> <i class="vr">p</i><sub>g,t</sub> + Σ<sub>s at n</sub> (<i class="vr">p</i><sup>out</sup> − <i class="vr">p</i><sup>in</sup>)<sub>s,t</sub> + Σ<sub>ℓ</sub> <i class="fx" title="grid topology">K</i><sub>n,ℓ</sub> <i class="vr">f</i><sub>ℓ,t</sub> = <i class="pm" title="demand forecast">d</i><sub>n,t</sub></span><span class="q-n" title="incl. load shedding, a generator at €10,000/MWh">9,600</span></li>
+          <li><span class="q-what">Power flows</span><span class="q-math">Σ<sub>ℓ in c</sub> <i class="fx" title="line reactances">X</i><sub>ℓ</sub> <i class="vr">f</i><sub>ℓ,t</sub> = 0 (Kirchhoff), &nbsp;|<i class="vr">f</i><sub>ℓ,t</sub>| ≤ <i class="fx" title="line capacities">F</i><sub>ℓ</sub></span><span class="q-n" title="384 lines, 37 HVDC links">9,216</span></li>
+          <li><span class="q-what">On/off sets the output range</span><span class="q-math"><i class="fx" title="minimum output">P̲</i><sub>g</sub> <i class="vb">u</i><sub>g,t</sub> ≤ <i class="vr">p</i><sub>g,t</sub> ≤ <i class="fx" title="capacity">P̄</i><sub>g</sub> <i class="vb">u</i><sub>g,t</sub>, &nbsp;<i class="vr">p</i><sub>g,t</sub> ≤ <i class="pm" title="wind and sun availability forecast">a</i><sub>g,t</sub> <i class="fx" title="capacity">P̄</i><sub>g</sub> (wind, sun)</span><span class="q-n" title="">57,792</span></li>
+          <li><span class="q-what">Start-ups and shut-downs</span><span class="q-math"><i class="vb">v</i><sub>g,t</sub> ≥ <i class="vb">u</i><sub>g,t</sub> − <i class="vb">u</i><sub>g,t−1</sub>, &nbsp;<i class="vb">w</i><sub>g,t</sub> ≥ <i class="vb">u</i><sub>g,t−1</sub> − <i class="vb">u</i><sub>g,t</sub>, &nbsp;<i class="vb">u</i><sub>g,0</sub> = <i class="pm" title="which plants are on now">u⁰</i><sub>g</sub></span><span class="q-n" title="">57,792</span></li>
+          <li><span class="q-what">Minimum up and down times</span><span class="q-math">Σ<sub>τ = t−UT+1…t</sub> <i class="vb">v</i><sub>g,τ</sub> ≤ <i class="vb">u</i><sub>g,t</sub>, &nbsp;Σ<sub>τ = t−DT+1…t</sub> <i class="vb">w</i><sub>g,τ</sub> ≤ 1 − <i class="vb">u</i><sub>g,t</sub> &nbsp;(and plants that must stay on or off, from <i class="pm" title="which plants are on now, and since when">u⁰</i>)</span><span class="q-n" title="Varies by hour, with the plants that must stay on or off">≈56,000</span></li>
+          <li><span class="q-what">Ramp limits</span><span class="q-math">−<i class="fx" title="ramp-down limit">RD</i><sub>g</sub> ≤ <i class="vr">p</i><sub>g,t</sub> − <i class="vr">p</i><sub>g,t−1</sub> ≤ <i class="fx" title="ramp-up limit">RU</i><sub>g</sub> (wider on start-up and shut-down), &nbsp;<i class="vr">p</i><sub>g,0</sub> = <i class="pm" title="each plant's output now">p⁰</i><sub>g</sub></span><span class="q-n" title="">57,792</span></li>
+          <li><span class="q-what">Spinning reserve</span><span class="q-math"><i class="vr">p</i><sub>g,t</sub> + <i class="vr">r</i><sub>g,t</sub> ≤ <i class="fx" title="capacity">P̄</i><sub>g</sub> <i class="vb">u</i><sub>g,t</sub>, &nbsp;Σ<sub>g in z</sub> <i class="vr">r</i><sub>g,t</sub> + <i class="vr">short</i><sub>z,t</sub> ≥ <i class="pm" title="reserve requirement, from the forecasts">R</i><sub>z,t</sub></span><span class="q-n" title="24 control areas">50,400</span></li>
+          <li><span class="q-what">Storage</span><span class="q-math"><i class="vr">e</i><sub>s,t</sub> = <i class="vr">e</i><sub>s,t−1</sub> + <i class="fx" title="efficiency">η</i> <i class="vr">p</i><sup>in</sup><sub>s,t</sub> − <i class="vr">p</i><sup>out</sup><sub>s,t</sub> / <i class="fx" title="efficiency">η</i>, &nbsp;<i class="vr">e</i><sub>s,0</sub> = <i class="pm" title="storage levels now">e⁰</i><sub>s</sub></span><span class="q-n" title="212 hydro and pumped-hydro plants">10,176</span></li>
+          </ol>
+          <div class="q-dom"><i class="vb">u</i>, <i class="vb">v</i>, <i class="vb">w</i> ∈ {0, 1}: on/off, start-up and shut-down of 602 plants in 48 hours: 28,896 on/off decisions, and with their start-ups and shut-downs 86,688 binary variables. Everything else is continuous.</div>
+          <div class="q-key"><span><i class="pm">orange</i> parameters, new every hour</span><span><i class="fx">grey</i> the grid and the plants, fixed</span><span><i class="vb">u v w</i> binary variables</span><span><i class="vr">p f r e</i> continuous variables</span></div>
+        </div>
+        <div class="q-side">
+          <div class="q-box q-bind">
+            <h4>This hour's parameters</h4>
+            <ul>
+              <li><i class="pm">d</i>, <i class="pm">a</i>, <i class="pm">R</i>: forecasts of demand, wind and sun for the next 48 hours <span class="q-now">now: demand <b id="qb-load">-</b>, wind + sun <b id="qb-ren">-</b></span></li>
+              <li><i class="pm">u⁰</i>, <i class="pm">p⁰</i>, <i class="pm">e⁰</i>: the grid's state after the hour that just ran <span class="q-now"><b id="qb-units">-</b> of 602 plants on</span></li>
+              <li>What-if: <b id="qb-event">nothing unexpected</b></li>
+            </ul>
+          </div>
+          <div class="q-box">
+            <h4>The instance</h4>
+            <div class="q-size"><div><b>≈257,000</b><span>variables</span></div><div><b>86,688</b><span>binary</span></div><div><b>≈309,000</b><span>constraints</span></div><div><b>≈1.2 M</b><span>nonzeros</span></div></div>
+          </div>
+          <div class="q-box q-pqo">
+            <h4>Parametric query optimization</h4>
+            <p>The template stays the same and only the parameters change: a <b>recurring workload</b> of similar MILPs, 100 here, one per hour. That is the setting of parametric query optimization. <b class="c-opq">OPAQUE-Nets</b> learns it: a constrained neural network, trained on past instances, reads each new one as a graph of variables and constraints and gives it a query plan for the solver, <b>4S</b>. Following the query plan only affects how fast good solutions come, never the optimality guarantee. <b class="c-grb">Gurobi</b> solves each instance on its own.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="story" hidden aria-live="polite">
+      <div class="st-top">
+        <span class="st-k">The story</span><span id="st-step"></span>
+        <div class="st-ctl"><button id="st-prev" title="Previous step">‹</button><button id="st-pause" title="Pause or resume">❚❚</button><button id="st-next" title="Next step">›</button><button id="st-exit" title="Leave the story">✕</button></div>
+      </div>
+      <h3 id="st-title"></h3>
+      <p id="st-body"></p>
+      <div id="st-extra"></div>
+      <div class="st-bar"><i id="st-prog"></i></div>
+    </section>
+  </main>
+
+  <aside id="score" class="panel">
+    <div id="status">
+      <div id="clock" aria-live="polite">
+        <div class="sun" id="sunicon"></div>
+        <div><div class="day" id="clockday">Sat 15 Apr</div><div class="time" id="clocktime">17:00</div></div>
+        <div class="tz">CEST</div>
+      </div>
+      <div id="totals">
+        <div><span class="k">Demand</span><span class="v" id="tot-load">-</span></div>
+        <div><span class="k">Wind + sun</span><span class="v" id="tot-ren">-</span></div>
+        <div><span class="k">Units on</span><span class="v" id="tot-units">-</span></div>
+      </div>
+    </div>
+    <h2>Live score <span class="sub" id="score-sub"></span></h2>
+    <div class="race">
+      <div class="spacer"></div>
+      <div class="col opq"><div class="who">OPAQUE-Nets</div><div class="cfg" id="opq-cfg"></div></div>
+      <div class="col grb"><div class="who">Gurobi</div><div class="cfg">solver only</div></div>
+      <div class="metric" data-m="shed"><div class="label">Lights out <span>unserved energy</span></div><div class="v opq" id="v-opq-shed">-</div><div class="v grb" id="v-grb-shed">-</div></div>
+      <div class="metric" data-m="reserve" hidden><div class="label">Reserve short <span>hours below requirement</span></div><div class="v opq" id="v-opq-reserve">-</div><div class="v grb" id="v-grb-reserve">-</div></div>
+      <div class="metric" data-m="missed"><div class="label">Late schedules</div><div class="v opq" id="v-opq-missed">-</div><div class="v grb" id="v-grb-missed">-</div></div>
+      <div class="metric" data-m="cost"><div class="label">Cost so far <span id="cost-incl">incl. &euro;10,000 per MWh out</span></div><div class="v opq" id="v-opq-cost">-</div><div class="v grb" id="v-grb-cost">-</div></div>
+      <div class="metric" data-m="now"><div class="label">This hour's schedule <button id="btn-inside" class="linkbtn" title="See how each method used its deadline in this hour (I)">Look inside ›</button></div><div class="v opq small" id="v-opq-now">-</div><div class="v grb small" id="v-grb-now">-</div></div>
+    </div>
+    <div id="verdict">&nbsp;</div>
+    <div class="chart-box">
+      <div class="chart-title">What OPAQUE-Nets has saved so far (&euro;M) <span id="chart-legend"></span></div>
+      <canvas id="chart-cost"></canvas>
+      <div class="chart-title">Lights out per hour</div>
+      <canvas id="chart-shed"></canvas>
+    </div>
+    <div class="radar-box">
+      <div class="chart-title">Decisions picked for revision <span class="sub" id="radar-sub"></span></div>
+      <canvas id="radar"></canvas>
+      <div class="radar-note" id="radar-note"></div>
+    </div>
+  </aside>
+
+  <footer id="timeline" class="panel">
+    <div class="controls">
+      <button id="btn-restart" title="Back to the start" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M19 5l-10 7 10 7zM7 5H5v14h2z" fill="currentColor"/></svg></button>
+      <button id="btn-play" class="primary" aria-label="Play"><svg id="ico-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg><svg id="ico-pause" viewBox="0 0 24 24" style="display:none"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg><span>Play</span></button>
+      <button id="btn-end" title="Jump to the final score (End)" aria-label="Jump to the final score"><svg viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM17 5h2v14h-2z" fill="currentColor"/></svg><span>Final score</span></button>
+      <div class="speed seg small"><button data-s="1">1&times;</button><button data-s="2">2&times;</button><button data-s="4">4&times;</button><button data-s="8">8&times;</button></div>
+    </div>
+    <div class="scrub-wrap"><canvas id="scrub"></canvas></div>
+  </footer>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

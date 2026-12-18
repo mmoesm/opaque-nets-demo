@@ -236,6 +236,17 @@ function bindOverlays() {
   $('#q-close').addEventListener('click', () => { $('#query').hidden = true; });
   $('#ab-close').addEventListener('click', () => { $('#about').hidden = true; });
   $('#btn-story').addEventListener('click', () => { closeOverlays(); $('#hint').classList.add('gone'); story.start('manual'); });
+  // Presentation mode (story.js: cue cards, hold on the last card; bindIdle: no idle loop). Remembered like the theme; ?present=1/0 wins.
+  const setPresent = on => { document.body.classList.toggle('present', on); $('#present').checked = on; };
+  let savedPresent = null;
+  try { savedPresent = localStorage.getItem('klo-present'); } catch (e) { /* storage unavailable */ }
+  const qPresent = new URLSearchParams(location.search).get('present');
+  setPresent(qPresent != null ? qPresent !== '0' : savedPresent === '1');
+  $('#present').addEventListener('change', e => {
+    setPresent(e.target.checked);
+    try { localStorage.setItem('klo-present', e.target.checked ? '1' : '0'); } catch (err) { /* storage unavailable */ }
+    story.refresh();
+  });
   // About: how much was computed (every loop the app can show, 100 hours each).
   const runs = Object.values(S.scen.scenarios).filter(x => x.status === 'ok' || x.status === 'partial');
   // Solver time as in the paper: the solvers' actual runtime summed over the public runs (975 h; the deadlines alone would add up to 1,120 h).
@@ -280,7 +291,8 @@ function storyApi() {
   };
 }
 
-// Booth: after a while without input, the story starts looping; any input ends it (the visitor takes over where it is).
+// Booth: after a while without input, the story starts looping; any input ends it (the visitor takes over where it is). Never in
+// presentation mode (a presenter is in control, e.g. recording the video).
 function bindIdle() {
   let last = performance.now();
   const idle = Number(new URLSearchParams(location.search).get('idle')) || IDLE_S;
@@ -290,7 +302,7 @@ function bindIdle() {
   };
   for (const ev of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, touch, { capture: true });
   setInterval(() => {
-    if (!story.running && !inside.isOpen && $('#about').hidden && $('#query').hidden && performance.now() - last > idle * 1000) { closeOverlays(); story.start('loop'); }
+    if (!story.running && !document.body.classList.contains('present') && !inside.isOpen && $('#about').hidden && $('#query').hidden && performance.now() - last > idle * 1000) { closeOverlays(); story.start('loop'); }
   }, 1000);
 }
 async function jumpToEnd() { // Straight to the final score (handy when comparing settings); stops the replay there. One click, any time:

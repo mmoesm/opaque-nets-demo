@@ -262,7 +262,7 @@ canvas { display: block; width: 100%; }
 #story { position: absolute; z-index: 7; left: calc((100% + var(--fl) - var(--fr)) / 2); transform: translateX(-50%); bottom: calc(var(--fb) + 10px);
   width: min(800px, calc(100% - var(--fl) - var(--fr) - 40px)); padding: 12px 18px 12px; border-radius: 14px; background: var(--glass);
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 1px solid var(--opq); box-shadow: 0 12px 50px rgba(0, 0, 0, .45), 0 0 24px var(--opq-soft); }
-#story.fresh h3, #story.fresh p { animation: fadein .45s ease; }
+#story.fresh h3, #story.fresh #st-body { animation: fadein .45s ease; }
 .st-top { display: flex; align-items: center; gap: 10px; }
 .st-k { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--opq); font-weight: 700; }
 #st-step { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--dim); }
@@ -276,6 +276,20 @@ canvas { display: block; width: 100%; }
 .st-bar i { display: block; height: 100%; width: 0; background: var(--opq); }
 #story.attract .st-bar::after { content: none; }
 #story.attract::after { content: 'Touch the screen to explore on your own'; position: absolute; right: 18px; bottom: -22px; font-size: 12px; color: var(--muted); }
+/* Presentation mode (story.js): cue cards, each card fits its content. */
+.st-cues { margin: 0; padding-left: 1.1em; }
+.st-cues li { margin: 1px 0; }
+.st-cues li::marker { color: var(--opq); }
+/* Low-key: just the switch, right of "Watch the story"; its name shows on hover (title) and stays readable for screen readers. */
+.present-tgl { position: relative; display: inline-flex; align-items: center; margin-left: -6px; cursor: pointer; user-select: none; opacity: .6; }
+.present-tgl:hover, .present-tgl:has(input:checked), .present-tgl:has(input:focus-visible) { opacity: 1; }
+.present-tgl .tgl-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.present-tgl input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.present-tgl .sw { position: relative; width: 28px; height: 16px; border-radius: 8px; background: var(--line2); transition: background .15s; }
+.present-tgl .sw::after { content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text); transition: transform .15s; }
+.present-tgl input:checked + .sw { background: var(--opq); }
+.present-tgl input:checked + .sw::after { transform: translateX(12px); background: var(--panel); }
+.present-tgl input:focus-visible + .sw { outline: 2px solid var(--opq); outline-offset: 2px; }
 .st-sweep { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .st-sweep span { display: flex; flex-direction: column; align-items: center; min-width: 62px; border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px;
   font-family: 'JetBrains Mono', monospace; font-size: 13px; }

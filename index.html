@@ -20,6 +20,7 @@
           <p>Scheduling Europe's power grid hour by hour, with a deadline &middot; OPAQUE-Nets vs. Gurobi &middot; April 2023</p>
           <div class="top-actions">
             <button id="btn-story" class="story-btn" title="A guided replay of about 4 minutes that explains the problem and OPAQUE-Nets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>Watch the story <small>4 min</small></button>
+            <label class="present-tgl" title="Presentation mode: only short cues on story cards"><input type="checkbox" id="present"><span class="sw" aria-hidden="true"></span><span class="tgl-label">Presentation mode</span></label>
             <button id="btn-query" class="linkbtn" title="The optimization query that each hour instantiates (Q)">The query</button>
             <button id="btn-about" class="linkbtn" title="What is real, what is simulated, and how it was computed">About this demo</button>
           </div>
@@ -172,7 +173,7 @@
         <div class="st-ctl"><button id="st-prev" title="Previous step">‹</button><button id="st-pause" title="Pause or resume">❚❚</button><button id="st-next" title="Next step">›</button><button id="st-exit" title="Leave the story">✕</button></div>
       </div>
       <h3 id="st-title"></h3>
-      <p id="st-body"></p>
+      <div id="st-body"></div>
       <div id="st-extra"></div>
       <div class="st-bar"><i id="st-prog"></i></div>
     </section>
